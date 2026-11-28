@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>平行板电容器数字孪生平台 · Parallel-Plate Capacitor Digital Twin</title>
+<style>
+  :root{
+    --bg:#060a12;
+    --panel:rgba(255,255,255,.045);
+    --line:rgba(140,175,225,.14);
+    --txt:#e9f1fb;
+    --muted:#8ea4c0;
+    --cyan:#3fe0ff;
+    --violet:#8a6cff;
+    --amber:#ffb454;
+    --azure:#59a8ff;
+    --mint:#4ee0a8;
+    --pink:#ff7ab6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:
+      radial-gradient(1200px 700px at 12% -12%, rgba(63,224,255,.10), transparent 62%),
+      radial-gradient(900px 620px at 102% -4%, rgba(138,108,255,.13), transparent 58%),
+      radial-gradient(760px 520px at 50% 118%, rgba(78,224,168,.06), transparent 62%),
+      var(--bg);
+    color:var(--txt);
+    font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  .app{max-width:1700px;margin:0 auto;padding:18px 22px 20px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo{width:42px;height:42px;flex:0 0 42px;border-radius:12px;display:grid;place-items:center;
+    background:linear-gradient(145deg,rgba(63,224,255,.18),rgba(138,108,255,.18));
+    border:1px solid rgba(63,224,255,.26);box-shadow:0 0 26px -8px rgba(63,224,255,.65)}
+  .brand h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+  .brand p{margin:3px 0 0;font-size:10px;color:#6f86a3;letter-spacing:.16em;text-transform:uppercase}
+  .seg{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;
+    padding:7px 17px;border-radius:999px;cursor:pointer;transition:.2s;white-space:nowrap}
+  .seg button.on{color:#04121a;background:linear-gradient(120deg,#63e8ff,#7cf3c8);font-weight:600;
+    box-shadow:0 4px 18px -6px rgba(63,224,255,.9)}
+  .topbar .seg{margin-left:auto}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;
+    border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);font-size:12.5px;
+    font-family:inherit;cursor:pointer;transition:.18s;white-space:nowrap}
+  .btn:hover{border-color:rgba(63,224,255,.5);background:rgba(63,224,255,.09);transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 9px var(--mint);transition:.2s}
+  .btn.paused .dot{background:var(--amber);box-shadow:0 0 9px var(--amber)}
+  .btn.on{border-color:rgba(63,224,255,.55);background:rgba(63,224,255,.13);color:#d5f7ff}
+  .btn.tiny{height:27px;font-size:11.5px;padding:0 10px}
+  .btn.icon{width:34px;padding:0;justify-content:center;font-size:14px}
+
+  /* ---------- layout ---------- */
+  main{display:grid;grid-template-columns:304px minmax(420px,1fr) 340px;gap:14px;align-items:stretch}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  [hidden]{display:none !important}
+
+  .card{background:linear-gradient(165deg,rgba(255,255,255,.055),rgba(255,255,255,.016));
+    border:1px solid var(--line);border-radius:16px;padding:14px 15px;
+    box-shadow:0 24px 50px -34px #000, inset 0 1px 0 rgba(255,255,255,.05)}
+  .card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+  .card-h > span:first-child{font-size:12.5px;font-weight:600;color:#dbe9fa;letter-spacing:.04em;
+    position:relative;padding-left:10px}
+  .card-h > span:first-child::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:3px;height:11px;border-radius:2px;background:linear-gradient(#5fe6ff,#8a6cff)}
+  .hint{font-size:9.5px;letter-spacing:.18em;color:#5f7691}
+  .divider{height:1px;background:rgba(255,255,255,.07);margin:11px 0 9px}
+
+  /* ---------- controls ---------- */
+  .ctrl{margin-bottom:12px}
+  .ctrl:last-child{margin-bottom:2px}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px;gap:8px}
+  .ctrl-top label{font-size:12px;color:#c2d3e8}
+  .ctrl-top label i{font-family:"Cambria Math","Times New Roman",serif;color:#8fe9ff;font-style:italic;font-size:13px}
+  .ctrl-top output{font-size:11.5px;font-variant-numeric:tabular-nums;color:#eaf6ff;
+    background:rgba(63,224,255,.10);border:1px solid rgba(63,224,255,.22);
+    padding:2px 7px;border-radius:6px;font-weight:600;white-space:nowrap}
+  .ctrl-notes{display:flex;justify-content:space-between;font-size:9.5px;color:#5f7691;margin-top:1px}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;
+    cursor:pointer;margin:3px 0 0;display:block}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:99px;
+    background:linear-gradient(90deg,rgba(63,224,255,.5),rgba(138,108,255,.34)),rgba(255,255,255,.08)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5.5px;
+    border-radius:50%;border:0;background:radial-gradient(circle at 34% 30%,#f0feff,#4fe4ff 58%,#1587ab);
+    box-shadow:0 0 0 3px rgba(63,224,255,.15),0 0 14px rgba(63,224,255,.65)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:rgba(255,255,255,.14)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#4fe4ff;
+    box-shadow:0 0 12px rgba(63,224,255,.7)}
+  input[type=range]:disabled{opacity:.32;cursor:not-allowed}
+
+  .seg.small{width:100%;margin:0 0 12px;padding:3px}
+  .seg.small button{flex:1;padding:6px 2px;font-size:11.5px}
+
+  .note{font-size:11px;line-height:1.55;color:#93a9c2;margin:8px 0 0;padding:8px 10px;border-radius:9px;
+    background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.05)}
+  .note b{color:#bfe9ff;font-weight:600}
+  .note.inline{margin:0;padding:0;border:0;background:none;font-size:10.5px;color:#7f95b0}
+  .row{display:flex;align-items:center;gap:9px;margin-top:9px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{font-size:11px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);
+    color:var(--muted);background:transparent;cursor:pointer;font-family:inherit;transition:.16s}
+  .chip.on{color:#04121a;background:linear-gradient(120deg,#9df2ff,#78f2c8);border-color:transparent;font-weight:600}
+
+  /* ---------- stage ---------- */
+  .stage{position:relative;padding:0;overflow:hidden;min-height:560px}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .stage-top{position:absolute;top:12px;left:14px;right:14px;display:flex;gap:8px;
+    align-items:center;flex-wrap:wrap;pointer-events:none}
+  .tag{font-size:10.5px;color:#a9c0d8;background:rgba(8,15,26,.55);
+    border:1px solid rgba(140,175,225,.18);padding:4px 9px;border-radius:99px;
+    backdrop-filter:blur(6px);white-space:nowrap}
+  .tag.accent{color:#cfe9ff;border-color:rgba(63,224,255,.3)}
+  .tag.live{color:#a5f6d3;border-color:rgba(78,224,168,.36)}
+  .tag.sensor{color:#ffc4dd;border-color:rgba(255,122,182,.4)}
+  .tag.warn{color:#ffd08a;border-color:rgba(255,178,84,.5);opacity:0;transition:opacity .3s}
+  .tag.warn.show{opacity:1;animation:blink 1.6s infinite}
+  @keyframes blink{50%{opacity:.45}}
+  .legend{position:absolute;left:14px;bottom:12px;display:flex;gap:14px;flex-wrap:wrap;
+    font-size:10.5px;color:#93a9c2;pointer-events:none}
+  .legend span{display:inline-flex;align-items:center}
+  .legend i{width:7px;height:7px;border-radius:50%;margin-right:5px;display:inline-block}
+
+  /* ---------- right column ---------- */
+  .hero{padding:15px 16px 14px}
+  .hero-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+  .hero .lbl{font-size:10.5px;letter-spacing:.18em;color:var(--muted)}
+  .badge{font-size:10px;letter-spacing:.06em;color:#a7f0ff;border:1px solid rgba(63,224,255,.28);
+    background:rgba(63,224,255,.09);padding:2px 8px;border-radius:99px}
+  .hero-val{display:flex;align-items:baseline;gap:8px;line-height:1.06}
+  .hero-val > span:first-child{font-size:44px;font-weight:700;letter-spacing:-.025em;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(115deg,#ffffff,#8fe9ff 62%,#7cf3c8);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-val > span:last-child{font-size:15px;color:#9fd8e8;font-weight:600}
+  .hero-sub{font-size:10.5px;color:#7f95b0;margin-top:5px;font-variant-numeric:tabular-nums}
+  .hero-extra{display:flex;gap:10px;margin-top:11px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.1)}
+  .hero-extra > div{flex:1;min-width:0}
+  .hero-extra span{display:block;font-size:9.5px;color:#7f95b0;letter-spacing:.06em;margin-bottom:2px}
+  .hero-extra b{font-size:13.5px;color:#d8ecff;font-variant-numeric:tabular-nums;font-weight:600}
+
+  .kv-list{display:flex;flex-direction:column}
+  .kv{display:flex;justify-content:space-between;align-items:baseline;padding:6.5px 0;
+    border-bottom:1px dashed rgba(255,255,255,.07);font-size:12px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--muted)}
+  .kv .v{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.01em;color:#eaf5ff}
+  .kv .v small{font-weight:500;color:#7f95b0;margin-left:3px;font-size:10.5px}
+
+  .chart-card{padding:12px 13px 10px}
+  .tabs{display:flex;gap:4px;margin-bottom:7px}
+  .tabs button{flex:1;font-size:11px;padding:6px 3px;border-radius:8px;border:1px solid transparent;
+    background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer;font-family:inherit;transition:.16s}
+  .tabs button.on{color:#cdf5ff;border-color:rgba(63,224,255,.32);background:rgba(63,224,255,.1)}
+  #chart{width:100%;height:186px;display:block}
+
+  /* ---------- formulas ---------- */
+  .formulas{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;padding:13px 16px 12px}
+  .fcard{border-left:1px solid rgba(255,255,255,.08);padding-left:13px;min-width:0}
+  .fcard:first-child{border-left:0;padding-left:0}
+  .fcard .t{font-size:9.5px;letter-spacing:.16em;color:#6f86a3;margin-bottom:5px}
+  .eq{font-family:"Cambria Math","Times New Roman",Cambria,serif;font-size:16.5px;color:#e8f4ff;
+    display:flex;align-items:center;flex-wrap:wrap;gap:1px;line-height:1.2}
+  .eq i{font-style:italic}
+  .eq sub{font-size:.6em}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;
+    margin:0 3px;line-height:1.1}
+  .frac .num{padding:0 5px 1px}
+  .frac .den{border-top:1px solid rgba(200,225,255,.55);padding:2px 5px 0}
+  .fnote{font-size:10px;color:#6f86a3;margin-top:4px}
+
+  .footbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:0 4px;font-size:10.5px;color:#5b708a;letter-spacing:.02em}
+
+  @media (max-height:880px) and (min-width:1081px){
+    .app{padding:12px 18px 12px;gap:10px}
+    .brand h1{font-size:15.5px}
+    .brand .logo{width:38px;height:38px;flex-basis:38px}
+    .card{padding:11px 13px}
+    .card-h{margin-bottom:8px}
+    .stage{min-height:468px}
+    .ctrl{margin-bottom:9px}
+    .ctrl-top label{font-size:11.5px}
+    .hero-val > span:first-child{font-size:36px}
+    .hero{padding:12px 14px}
+    .hero-sub{font-size:9.5px}
+    .kv{padding:5px 0;font-size:11.5px}
+    #chart{height:152px}
+    .chart-card{padding:10px 12px 8px}
+    .formulas{padding:10px 14px}
+    .eq{font-size:15px}
+    .fnote{display:none}
+    .note{font-size:10.5px;padding:6px 9px}
+    .seg.small button{padding:5px 2px}
+    .chips .chip{padding:4px 9px}
+    .footbar{display:none}
+  }
+  @media (max-width:1320px){
+    main{grid-template-columns:280px minmax(360px,1fr) 320px}
+    .brand h1{font-size:15px}
+  }
+  @media (max-width:1080px){
+    main{grid-template-columns:1fr}
+    .stage{min-height:520px}
+    .formulas{grid-template-columns:repeat(2,1fr)}
+    .topbar .seg{margin-left:0}
+  }
+  @media (max-width:640px){
+    .app{padding:14px}
+    .formulas{grid-template-columns:1fr}
+    .brand p{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="6.2" width="18" height="2.6" rx="1.3" fill="#ffc06a"/>
+          <rect x="3" y="15.2" width="18" height="2.6" rx="1.3" fill="#7fc0ff"/>
+          <path d="M8 9.6v4.4M12 9.6v4.4M16 9.6v4.4" stroke="#6ee6ff" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>平行板电容器数字孪生平台</h1>
+        <p>Parallel-Plate Capacitor · Digital Twin</p>
+      </div>
+    </div>
+
+    <nav class="seg" id="modeSeg">
+      <button data-mode="teach" class="on">教学演示</button>
+      <button data-mode="sensor">位移传感</button>
+    </nav>
+
+    <div class="actions">
+      <button class="btn" id="runBtn"><i class="dot"></i><span>运行中</span></button>
+      <button class="btn" id="demoBtn">自动演示</button>
+      <button class="btn" id="resetBtn">复位</button>
+      <button class="btn" id="csvBtn">导出 CSV</button>
+      <button class="btn icon" id="fullBtn" title="全屏">⛶</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ 左：参数 ============ -->
+    <div class="col left">
+      <div class="card">
+        <div class="card-h"><span>几何参数</span><span class="hint">GEOMETRY</span></div>
+
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="dRange" id="dLabel">板间距离 <i>d</i></label><output id="dOut">0.50 mm</output></div>
+          <input id="dRange" type="range" min="0.05" max="5" step="0.01" value="0.5" />
+          <div class="ctrl-notes"><span>0.05 mm</span><span>5.00 mm</span></div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="sRange">极板正对面积 <i>S</i></label><output id="sOut">20.0 cm²</output></div>
+          <input id="sRange" type="range" min="1" max="100" step="1" value="20" />
+          <div class="ctrl-notes"><span>1 cm²</span><span>100 cm²</span></div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="erRange">相对介电常数 <i>ε<sub>r</sub></i></label><output id="erOut">1.0</output></div>
+          <input id="erRange" type="range" min="1" max="12" step="0.1" value="1" />
+          <div class="ctrl-notes"><span>空气 1.0</span><span>陶瓷 12</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>电学参数</span><span class="hint">ELECTRICAL</span></div>
+
+        <div class="seg small" id="supplySeg">
+          <button data-supply="1" class="on">接电源 · 恒压</button>
+          <button data-supply="0">断开 · 恒电荷</button>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-top"><label for="uRange" id="uLabel">电源电压 <i>U</i></label><output id="uOut">10.0 V</output></div>
+          <input id="uRange" type="range" min="1" max="300" step="1" value="10" />
+          <div class="ctrl-notes"><span>1 V</span><span>300 V</span></div>
+        </div>
+
+        <p class="note" id="supplyNote">电源接通：板间电压恒为 U，Q = CU 随电容变化。</p>
+
+        <div class="divider"></div>
+        <div class="chips">
+          <button class="chip on" data-flag="showField">电场线</button>
+          <button class="chip on" data-flag="showCharge">电荷</button>
+          <button class="chip on" data-flag="showGrid">网格</button>
+        </div>
+      </div>
+
+      <div class="card" id="sensorCard" hidden>
+        <div class="ctrl-top" style="margin-bottom:2px">
+          <label for="dxRange">极板位移 <i>Δx</i></label><output id="dxOut">0.000 mm</output>
+        </div>
+        <input id="dxRange" type="range" min="-0.1" max="0.1" step="0.001" value="0" />
+        <div class="ctrl-notes"><span>−0.10 mm</span><span>+0.10 mm</span></div>
+        <div class="row">
+          <button class="btn tiny" id="zeroBtn">归零基准</button>
+          <span class="note inline">d = d₀ + Δx</span>
+        </div>
+      </div>
+
+      <div class="card" id="tipCard">
+        <div class="card-h"><span>物理提示</span><span class="hint">HINT</span></div>
+        <p class="note" id="tipText" style="margin:0">—</p>
+      </div>
+    </div>
+
+    <!-- ============ 中：可视化 ============ -->
+    <section class="stage card">
+      <canvas id="scene"></canvas>
+      <div class="stage-top">
+        <span class="tag accent">剖面视图 · 实时求解</span>
+        <span class="tag" id="supplyTag">电源接通 · U 恒定</span>
+        <span class="tag sensor" id="sensorTag" hidden>微创手术机器人 · 位移传感</span>
+        <span class="tag warn" id="warnTag">⚡ 场强超过空气击穿阈值 3 MV/m</span>
+      </div>
+      <div class="legend">
+        <span><i style="background:#ffc06a"></i>+Q 正电荷</span>
+        <span><i style="background:#7fc0ff"></i>−Q 负电荷</span>
+        <span><i style="background:#6ee6ff"></i>电场线 E</span>
+        <span id="legendSensor"><i style="background:#ff7ab6"></i>位移监测点</span>
+      </div>
+    </section>
+
+    <!-- ============ 右：读数 ============ -->
+    <div class="col right">
+      <div class="card hero">
+        <div class="hero-top"><span class="lbl">电容值 C</span><span class="badge" id="modeBadge">恒压 U</span></div>
+        <div class="hero-val"><span id="cVal">35.4</span><span id="cUnit">pF</span></div>
+        <div class="hero-sub" id="cSub">S = 20.0 cm² · εr = 1.0 · d = 0.50 mm</div>
+        <div class="hero-extra" id="heroExtra" hidden>
+          <div><span>ΔC 相对基准</span><b id="dcVal">—</b></div>
+          <div><span>反演位移 Δx</span><b id="dxEst">—</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>实时物理量</span><span class="hint" id="eqHint">E = U/d</span></div>
+        <div class="kv-list">
+          <div class="kv"><span class="k">电压 U</span><span class="v"><b id="uVal">10.00</b><small id="uUnit">V</small></span></div>
+          <div class="kv"><span class="k">电荷量 Q</span><span class="v"><b id="qVal">354</b><small id="qUnit">pC</small></span></div>
+          <div class="kv"><span class="k">电场强度 E</span><span class="v"><b id="eVal">20.0</b><small id="eUnit">kV/m</small></span></div>
+          <div class="kv"><span class="k">面电荷密度 σ</span><span class="v"><b id="sigVal">0.177</b><small id="sigUnit">µC/m²</small></span></div>
+          <div class="kv"><span class="k">储能 W</span><span class="v"><b id="wVal">1.77</b><small id="wUnit">nJ</small></span></div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="tabs" id="chartTabs">
+          <button data-chart="Cd" class="on">C – d</button>
+          <button data-chart="CS">C – S</button>
+          <button data-chart="dC">ΔC – Δx</button>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <footer class="card formulas">
+    <div class="fcard">
+      <div class="t">电容决定式（核心）</div>
+      <div class="eq">C = <span class="frac"><span class="num"><i>ε</i><sub>0</sub><i>ε</i><sub>r</sub><i>S</i></span><span class="den"><i>d</i></span></span></div>
+      <div class="fnote">C ∝ S、εr；C ∝ 1/d</div>
+    </div>
+    <div class="fcard">
+      <div class="t">匀强电场</div>
+      <div class="eq"><i>E</i> = <span class="frac"><span class="num"><i>U</i></span><span class="den"><i>d</i></span></span> = <span class="frac"><span class="num"><i>σ</i></span><span class="den"><i>ε</i><sub>0</sub><i>ε</i><sub>r</sub></span></span></div>
+      <div class="fnote">无限大均匀带电板间场强 σ/ε₀εᵣ</div>
+    </div>
+    <div class="fcard">
+      <div class="t">电荷与能量</div>
+      <div class="eq"><i>Q</i> = <i>C</i><i>U</i> &nbsp; <i>W</i> = ½<i>C</i><i>U</i>²</div>
+      <div class="fnote">W = Q²/(2C) = ½QU</div>
+    </div>
+    <div class="fcard">
+      <div class="t">位移传感灵敏度</div>
+      <div class="eq"><span class="frac"><span class="num">d<i>C</i></span><span class="den">d<i>d</i></span></span> = −<span class="frac"><span class="num"><i>ε</i><sub>0</sub><i>ε</i><sub>r</sub><i>S</i></span><span class="den"><i>d</i>²</span></span></div>
+      <div class="fnote">ΔC/C₀ ≈ −Δd/d₀（小位移线性化）</div>
+    </div>
+  </footer>
+
+  <div class="footbar">
+    <span>平行板电容器数字孪生平台 · 全部数值由实时物理引擎按 C = ε₀εᵣS/d 计算</span>
+    <span>拖动滑块、切换电源状态或点击「自动演示」观察参数联动</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const el = id => document.getElementById(id);
+  const EPS0 = 8.8541878128e-12;
+  const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+  const FONT = '"Segoe UI","Microsoft YaHei",system-ui,sans-serif';
+  const TAU = Math.PI*2;
+
+  const DEF = {d:0.5,S:20,er:1,U:10};
+  const st = {
+    mode:'teach', d:DEF.d, S:DEF.S, er:DEF.er, U:DEF.U,
+    supply:true, Qlock:0, dx:0,
+    running:true, demo:false,
+    showField:true, showCharge:true, showGrid:true,
+    chart:'Cd', t:0
+  };
+
+  /* ---------------- physics ---------------- */
+  const dEff = () => clamp(st.mode==='sensor' ? st.d + st.dx : st.d, 0.03, 8);
+
+  function compute(){
+    const dm = dEff();
+    const A = st.S*1e-4;
+    const d = dm*1e-3;
+    const C = EPS0*st.er*A/d;
+    let U,Q;
+    if(st.supply){ U = st.U; Q = C*U; }
+    else { Q = st.Qlock; U = Q/C; }
+    return {dm,A,d,C,U,Q,E:U/d,sigma:Q/A,W:0.5*C*U*U};
+  }
+  const Cref = () => EPS0*st.er*st.S*1e-4/(st.d*1e-3);
+
+  /* ---------------- format ---------------- */
+  function fmtC(F){
+    const p = F*1e12;
+    if(p < 1000) return [p.toFixed(p<10?3:2), 'pF'];
+    const n = p/1000;
+    if(n < 1000) return [n.toFixed(3), 'nF'];
+    return [(n/1000).toFixed(3), 'µF'];
+  }
+  function fmtQ(c){
+    const p = c*1e12;
+    if(p < 1000) return [p.toFixed(p<10?2:1), 'pC'];
+    const n = p/1000;
+    if(n < 1000) return [n.toFixed(3), 'nC'];
+    return [(n/1000).toFixed(3), 'µC'];
+  }
+  function fmtE(v){
+    return v < 1000 ? [v.toFixed(1),'V/m'] : [(v/1000).toFixed(v<1e5?2:1),'kV/m'];
+  }
+  function fmtSig(s){
+    const u = s*1e6;
+    if(u < 1000) return [u.toFixed(u<10?3:1),'µC/m²'];
+    return [(u/1000).toFixed(2),'mC/m²'];
+  }
+  function fmtW(w){
+    const n = w*1e9;
+    if(n < 1000) return [n.toFixed(n<10?3:2),'nJ'];
+    return [(n/1000).toFixed(3),'µJ'];
+  }
+  function setPair(vId,uId,pair){
+    el(vId).textContent = pair[0];
+    el(uId).textContent = pair[1];
+  }
+
+  /* ---------------- ui ---------------- */
+  function updateUI(){
+    const p = compute();
+
+    el('dOut').textContent = st.d.toFixed(2) + ' mm';
+    el('sOut').textContent = st.S.toFixed(1) + ' cm²';
+    el('erOut').textContent = st.er.toFixed(1);
+    el('uOut').textContent = p.U.toFixed(1) + ' V';
+    el('dxOut').textContent = (st.dx*1000).toFixed(0) + ' µm';
+
+    setPair('cVal','cUnit', fmtC(p.C));
+    el('cSub').textContent = 'S = ' + st.S.toFixed(1) + ' cm² · εr = ' + st.er.toFixed(1) + ' · d = ' + p.dm.toFixed(2) + ' mm';
+    el('modeBadge').textContent = st.supply ? '恒压 U' : '恒电荷 Q';
+
+    setPair('uVal','uUnit', [p.U.toFixed(2),'V']);
+    setPair('qVal','qUnit', fmtQ(p.Q));
+    setPair('eVal','eUnit', fmtE(p.E));
+    setPair('sigVal','sigUnit', fmtSig(p.sigma));
+    setPair('wVal','wUnit', fmtW(p.W));
+
+    if(st.mode === 'sensor'){
+      const dC = p.C - Cref();
+      const rel = dC / Cref() * 100;
+      el('dcVal').textContent = (dC*1e12).toFixed(2) + ' pF  (' + rel.toFixed(1) + '%)';
+      const dxEst = -st.d*dC/p.C*1000;
+      el('dxEst').textContent = dxEst.toFixed(1) + ' µm';
+    }
+
+    const tip = st.mode === 'sensor'
+      ? '固定 S 与 εr：C = ε₀εᵣS/d。极板移动 Δx 时，ΔC/C₀ ≈ −Δx/d₀；初始间距 d₀ 越小，|dC/dd| = ε₀εᵣS/d₀² 越大，分辨率越高。'
+      : (st.supply
+        ? '恒压：U 不变。d 增大 → C 减小 → Q = CU 减小，E = U/d 减小（C 与 d 成反比，不是线性）。'
+        : '恒电荷：Q 不变。d 增大 → C 减小 → U = Q/C 增大，而 E = σ/(ε₀εᵣ) 保持不变。');
+    el('tipText').textContent = tip;
+
+    el('warnTag').classList.toggle('show', p.E > 3e6);
+  }
+
+  function refreshSupplyUI(){
+    document.querySelectorAll('#supplySeg button').forEach(b=>{
+      b.classList.toggle('on', (b.dataset.supply === '1') === st.supply);
+    });
+    el('uRange').disabled = !st.supply;
+    el('uLabel').innerHTML = st.supply ? '电源电压 <i>U</i>' : '板间电压 <i>U</i>（Q 恒定）';
+    el('supplyNote').textContent = st.supply
+      ? '电源接通：板间电压恒为 U，Q = CU 随电容变化。'
+      : '已断开电源：电荷 Q 锁定为 ' + fmtQ(compute().Q).join(' ') + '，改 d 时 U = Q/C 随之改变。';
+    el('supplyTag').textContent = st.supply ? '电源接通 · U 恒定' : '电源断开 · Q 恒定';
+    el('eqHint').textContent = st.supply ? 'Q = C·U' : 'U = Q/C';
+  }
+
+  function refreshModeUI(){
+    document.querySelectorAll('#modeSeg button').forEach(b=>{
+      b.classList.toggle('on', b.dataset.mode === st.mode);
+    });
+    el('sensorCard').hidden = st.mode !== 'sensor';
+    el('tipCard').hidden = st.mode === 'sensor';
+    el('heroExtra').hidden = st.mode !== 'sensor';
+    el('sensorTag').hidden = st.mode !== 'sensor';
+    el('legendSensor').hidden = st.mode !== 'sensor';
+    el('dLabel').innerHTML = st.mode === 'sensor'
+      ? '初始板间距 <i>d</i><sub>0</sub>' : '板间距离 <i>d</i>';
+  }
+
+  /* ---------------- events ---------------- */
+  el('dRange').addEventListener('input', e => { st.d = +e.target.value; setDemo(false); updateUI(); });
+  el('sRange').addEventListener('input', e => { st.S = +e.target.value; setDemo(false); updateUI(); });
+  el('erRange').addEventListener('input', e => { st.er = +e.target.value; setDemo(false); updateUI(); });
+  el('uRange').addEventListener('input', e => { st.U = +e.target.value; setDemo(false); updateUI(); });
+  el('dxRange').addEventListener('input', e => { st.dx = +e.target.value; setDemo(false); updateUI(); });
+
+  document.querySelectorAll('#modeSeg button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      st.mode = b.dataset.mode;
+      if(st.mode === 'sensor'){ st.dx = 0; el('dxRange').value = 0; }
+      st.chart = st.mode === 'sensor' ? 'dC' : 'Cd';
+      document.querySelectorAll('#chartTabs button').forEach(x=>{
+        x.classList.toggle('on', x.dataset.chart === st.chart);
+      });
+      refreshModeUI(); updateUI();
+    });
+  });
+
+  document.querySelectorAll('#supplySeg button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const on = b.dataset.supply === '1';
+      if(!on && st.supply) st.Qlock = compute().Q;
+      st.supply = on;
+      refreshSupplyUI(); updateUI();
+    });
+  });
+
+  document.querySelectorAll('.chip').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      st[b.dataset.flag] = !st[b.dataset.flag];
+      b.classList.toggle('on', st[b.dataset.flag]);
+    });
+  });
+
+  document.querySelectorAll('#chartTabs button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      st.chart = b.dataset.chart;
+      document.querySelectorAll('#chartTabs button').forEach(x=>x.classList.toggle('on', x===b));
+    });
+  });
+
+  el('runBtn').addEventListener('click', ()=>{
+    st.running = !st.running;
+    el('runBtn').classList.toggle('paused', !st.running);
+    el('runBtn').querySelector('span').textContent = st.running ? '运行中' : '已暂停';
+  });
+
+  function setDemo(on){
+    st.demo = on;
+    el('demoBtn').classList.toggle('on', on);
+  }
+  el('demoBtn').addEventListener('click', ()=>{ setDemo(!st.demo); });
+
+  el('resetBtn').addEventListener('click', ()=>{
+    st.d = DEF.d; st.S = DEF.S; st.er = DEF.er; st.U = DEF.U; st.dx = 0;
+    st.supply = true; st.chart = 'Cd';
+    el('dRange').value = st.d; el('sRange').value = st.S;
+    el('erRange').value = st.er; el('uRange').value = st.U; el('dxRange').value = 0;
+    document.querySelectorAll('#chartTabs button').forEach(x=>x.classList.toggle('on', x.dataset.chart === 'Cd'));
+    setDemo(false);
+    st.Qlock = compute().Q;
+    refreshSupplyUI(); updateUI();
+  });
+
+  el('zeroBtn').addEventListener('click', ()=>{ st.dx = 0; el('dxRange').value = 0; updateUI(); });
+
+  el('fullBtn').addEventListener('click', ()=>{
+    if(!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    else document.exitFullscreen && document.exitFullscreen();
+  });
+
+  el('csvBtn').addEventListener('click', ()=>{
+    const rows = [['d_mm','S_cm2','eps_r','C_pF','Q_pC','U_V','E_kV_per_m','sigma_uC_per_m2','W_nJ']];
+    for(let i=0;i<=120;i++){
+      const dm = 0.05 + (5-0.05)*i/120;
+      const A = st.S*1e-4, d = dm*1e-3;
+      const C = EPS0*st.er*A/d;
+      let U,Q;
+      if(st.supply){ U = st.U; Q = C*U; } else { Q = st.Qlock; U = Q/C; }
+      rows.push([
+        dm.toFixed(3), st.S.toFixed(1), st.er.toFixed(1),
+        (C*1e12).toFixed(4), (Q*1e12).toFixed(3), U.toFixed(3),
+        (U/d/1000).toFixed(4), (Q/A*1e6).toFixed(5), (0.5*C*U*U*1e9).toFixed(4)
+      ]);
+    }
+    const csv = '\ufeff' + rows.map(r=>r.join(',')).join('\r\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'capacitor_sweep.csv';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  });
+
+  /* ---------------- canvas helpers ---------------- */
+  function fit(cv){
+    const r = cv.getBoundingClientRect();
+    if(r.width < 8 || r.height < 8) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(r.width*dpr), h = Math.round(r.height*dpr);
+    if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr,0,0,dpr,0,0);
+    return {c, W:r.width, H:r.height};
+  }
+  function rr(c,x,y,w,h,r){
+    r = Math.min(r, Math.abs(h)/2, Math.abs(w)/2);
+    c.beginPath();
+    c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r);
+    c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r);
+    c.arcTo(x,y,x+w,y,r);
+    c.closePath();
+  }
+  function arrow(c,x,y,s,color){
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x,y+s);
+    c.lineTo(x-s,y-s*0.62);
+    c.lineTo(x+s,y-s*0.62);
+    c.closePath();
+    c.fill();
+  }
+
+  /* ---------------- scene ---------------- */
+  function drawScene(){
+    const F = fit(el('scene'));
+    if(!F) return;
+    const c = F.c, W = F.W, H = F.H;
+    c.clearRect(0,0,W,H);
+    const p = compute();
+
+    const bg = c.createRadialGradient(W*0.5,H*0.46,10,W*0.5,H*0.46,Math.max(W,H)*0.72);
+    bg.addColorStop(0,'rgba(26,48,78,0.55)');
+    bg.addColorStop(0.55,'rgba(12,22,38,0.32)');
+    bg.addColorStop(1,'rgba(6,10,18,0)');
+    c.fillStyle = bg; c.fillRect(0,0,W,H);
+
+    if(st.showGrid){
+      c.fillStyle = 'rgba(122,163,220,0.13)';
+      for(let x=16;x<W;x+=26){
+        for(let y=16;y<H;y+=26){ c.fillRect(x,y,1.6,1.6); }
+      }
+    }
+
+    /* geometry */
+    const tt = Math.log(p.dm/0.05)/Math.log(100);
+    const gap = clamp(46 + tt*(H*0.40), 46, H*0.62);
+    const cy = H*0.50 - 4;
+    const plateW = Math.min(W*0.70, 660);
+    const cx = W*0.5;
+    const x0 = cx - plateW/2, x1 = cx + plateW/2;
+    const topIn = cy - gap/2, botIn = cy + gap/2;
+    const th = 14;
+
+    const k = clamp(p.E/2.4e6, 0.05, 1);
+
+    /* field region */
+    const gl = c.createLinearGradient(0,topIn,0,botIn);
+    gl.addColorStop(0,'rgba(255,178,84,' + (0.05+0.10*k).toFixed(3) + ')');
+    gl.addColorStop(0.5,'rgba(120,200,255,0.02)');
+    gl.addColorStop(1,'rgba(90,168,255,' + (0.05+0.10*k).toFixed(3) + ')');
+    c.fillStyle = gl;
+    c.fillRect(x0, topIn, plateW, botIn-topIn);
+
+    /* field lines */
+    const n = 9;
+    const ix0 = x0 + plateW*0.07, ix1 = x1 - plateW*0.07;
+    if(st.showField){
+      for(let i=0;i<n;i++){
+        const x = ix0 + (ix1-ix0)*i/(n-1);
+        c.save();
+        c.setLineDash([5,7]);
+        c.lineDashOffset = -((st.t*42) % 12);
+        c.strokeStyle = 'rgba(110,232,255,' + (0.16+0.5*k).toFixed(3) + ')';
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(x, topIn+1.5);
+        c.lineTo(x, botIn-1.5);
+        c.stroke();
+        c.restore();
+        arrow(c, x, topIn + gap*0.34, 4.2, 'rgba(150,242,255,' + (0.45+0.4*k).toFixed(3) + ')');
+        arrow(c, x, topIn + gap*0.70, 4.2, 'rgba(150,242,255,' + (0.45+0.4*k).toFixed(3) + ')');
+      }
+    }
+
+    /* plates */
+    const pgTop = c.createLinearGradient(0,topIn-th,0,topIn);
+    pgTop.addColorStop(0,'#3b475e'); pgTop.addColorStop(1,'#151c28');
+    rr(c, x0, topIn-th, plateW, th, 4);
+    c.fillStyle = pgTop; c.fill();
+    c.strokeStyle = 'rgba(185,210,245,0.3)'; c.lineWidth = 1; c.stroke();
+
+    const pgBot = c.createLinearGradient(0,botIn,0,botIn+th);
+    pgBot.addColorStop(0,'#151c28'); pgBot.addColorStop(1,'#3b475e');
+    rr(c, x0, botIn, plateW, th, 4);
+    c.fillStyle = pgBot; c.fill();
+    c.strokeStyle = 'rgba(185,210,245,0.3)'; c.lineWidth = 1; c.stroke();
+
+    c.save();
+    c.shadowColor = 'rgba(255,170,70,0.85)'; c.shadowBlur = 12;
+    c.strokeStyle = 'rgba(255,186,96,0.95)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(x0+4, topIn-0.8); c.lineTo(x1-4, topIn-0.8); c.stroke();
+    c.restore();
+
+    c.save();
+    c.shadowColor = 'rgba(80,160,255,0.85)'; c.shadowBlur = 12;
+    c.strokeStyle = 'rgba(126,192,255,0.95)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(x0+4, botIn+0.8); c.lineTo(x1-4, botIn+0.8); c.stroke();
+    c.restore();
+
+    /* charges */
+    if(st.showCharge){
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '700 14px ' + FONT;
+      for(let i=0;i<n;i++){
+        const x = ix0 + (ix1-ix0)*i/(n-1);
+        c.save();
+        c.shadowColor = 'rgba(255,178,80,0.95)'; c.shadowBlur = 10;
+        c.fillStyle = '#ffc46f'; c.fillText('+', x, topIn-5.5);
+        c.shadowColor = 'rgba(90,170,255,0.95)';
+        c.fillStyle = '#8ac6ff'; c.fillText('−', x, botIn+5.5);
+        c.restore();
+      }
+    }
+
+    /* labels */
+    c.textBaseline = 'middle';
+    c.font = '600 12.5px ' + FONT;
+    c.fillStyle = 'rgba(255,196,111,0.95)';
+    c.textAlign = 'left';
+    c.fillText('+Q', x1+11, topIn - th/2);
+    c.fillStyle = 'rgba(138,198,255,0.95)';
+    c.fillText('−Q', x1+11, botIn + th/2);
+
+    c.font = '600 12px ' + FONT;
+    c.fillStyle = 'rgba(190,213,240,0.72)';
+    c.textAlign = 'center';
+    c.fillText('极板正对面积 S = ' + st.S.toFixed(1) + ' cm²（垂直纸面）', cx, topIn - th - 24);
+
+    /* d dimension */
+    const xd = x0 - 44;
+    if(xd > 14){
+      c.strokeStyle = 'rgba(160,190,230,0.5)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(xd, topIn); c.lineTo(xd, botIn); c.stroke();
+      c.beginPath(); c.moveTo(xd-5, topIn); c.lineTo(xd+5, topIn); c.stroke();
+      c.beginPath(); c.moveTo(xd-5, botIn); c.lineTo(xd+5, botIn); c.stroke();
+      c.save();
+      c.translate(xd-11, cy);
+      c.rotate(-Math.PI/2);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '600 11.5px ' + FONT;
+      c.fillStyle = 'rgba(178,203,232,0.85)';
+      c.fillText('d = ' + p.dm.toFixed(2) + ' mm', 0, 0);
+      c.restore();
+    }
+
+    /* sensor overlay */
+    if(st.mode === 'sensor'){
+      const ax = cx + plateW*0.26;
+      const yTop = botIn + th;
+      const len = 12 + Math.min(Math.abs(st.dx),0.1)/0.1*40;
+      const dir = st.dx >= 0 ? 1 : -1;
+
+      c.save();
+      c.strokeStyle = 'rgba(255,122,182,0.95)'; c.fillStyle = 'rgba(255,122,182,0.95)';
+      c.lineWidth = 1.6;
+      c.setLineDash([4,4]);
+      c.beginPath(); c.moveTo(ax, yTop+3); c.lineTo(ax, yTop+len*dir); c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(ax, yTop + len*dir + 5*dir);
+      c.lineTo(ax-4.5, yTop + len*dir - 2*dir);
+      c.lineTo(ax+4.5, yTop + len*dir - 2*dir);
+      c.closePath(); c.fill();
+      c.restore();
+
+      c.beginPath();
+      c.arc(ax, yTop, 4, 0, TAU);
+      c.fillStyle = 'rgba(255,122,182,0.95)'; c.fill();
+      c.beginPath();
+      c.arc(ax, yTop, 8.5, 0, TAU);
+      c.strokeStyle = 'rgba(255,122,182,0.45)'; c.lineWidth = 1; c.stroke();
+
+      c.font = '600 11.5px ' + FONT;
+      c.fillStyle = 'rgba(255,182,214,0.95)';
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      const yy = Math.min(H-16, yTop + 62);
+      c.fillText('位移监测点  Δx = ' + (st.dx*1000).toFixed(0) + ' µm', ax + 14, yy);
+    }
+  }
+
+  /* ---------------- chart ---------------- */
+  function niceStep(raw){
+    if(!(raw > 0)) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw/mag;
+    let s;
+    if(n <= 1) s = 1;
+    else if(n <= 2) s = 2;
+    else if(n <= 2.5) s = 2.5;
+    else if(n <= 5) s = 5;
+    else s = 10;
+    return s*mag;
+  }
+
+  function decOf(step){
+    const s = Number(step).toFixed(6).replace(/0+$/,'');
+    const i = s.indexOf('.');
+    return i < 0 ? 0 : s.length - i - 1;
+  }
+
+  function tickFmt(v, dec){
+    return Number(v).toFixed(dec === undefined ? 2 : dec);
+  }
+
+  function drawChart(){
+    const F = fit(el('chart'));
+    if(!F) return;
+    const c = F.c, W = F.W, H = F.H;
+    c.clearRect(0,0,W,H);
+    const pad = {l:44, r:14, t:22, b:26};
+    const w = W-pad.l-pad.r, h = H-pad.t-pad.b;
+    if(w < 20 || h < 20) return;
+    const p = compute();
+
+    let pts = [], xmin, xmax, xlab, xfmt;
+    if(st.chart === 'Cd'){
+      xmin = 0.05; xmax = 5;
+      xlab = 'd (mm)'; xfmt = v => v.toFixed(1);
+      for(let i=0;i<=140;i++){
+        const dm = xmin + (xmax-xmin)*i/140;
+        pts.push([dm, EPS0*st.er*st.S*1e-4/(dm*1e-3)*1e12]);
+      }
+    } else if(st.chart === 'CS'){
+      xmin = 1; xmax = 100;
+      xlab = 'S (cm²)'; xfmt = v => v.toFixed(0);
+      for(let i=0;i<=140;i++){
+        const Ss = xmin + (xmax-xmin)*i/140;
+        pts.push([Ss, EPS0*st.er*Ss*1e-4/(st.d*1e-3)*1e12]);
+      }
+    } else {
+      xmin = -0.1; xmax = 0.1;
+      xlab = 'Δx (mm)'; xfmt = v => v.toFixed(2);
+      const C0 = Cref();
+      for(let i=0;i<=140;i++){
+        const dx = xmin + (xmax-xmin)*i/140;
+        const dm = clamp(st.d + dx, 0.03, 8);
+        pts.push([dx, (EPS0*st.er*st.S*1e-4/(dm*1e-3) - C0)*1e12]);
+      }
+    }
+
+    let y0 = Infinity, y1 = -Infinity, yStep = 1;
+    pts.forEach(q => { if(q[1] < y0) y0 = q[1]; if(q[1] > y1) y1 = q[1]; });
+    if(st.chart === 'dC'){
+      const m = Math.max(Math.abs(y0), Math.abs(y1), 1e-6);
+      yStep = niceStep(m/2);
+      y0 = -yStep*2; y1 = yStep*2;
+    } else {
+      yStep = niceStep(Math.max(y1,1e-6)/4);
+      y0 = 0; y1 = yStep*4;
+    }
+
+    const X = v => pad.l + (v-xmin)/(xmax-xmin)*w;
+    const Y = v => pad.t + h - (v-y0)/(y1-y0)*h;
+
+    c.font = '10.5px ' + FONT;
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(150,175,205,0.8)';
+    c.fillText(st.chart === 'dC' ? 'ΔC (pF)' : 'C (pF)', pad.l-30, 12);
+
+    /* grid + y labels */
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    const ydec = decOf(yStep);
+    for(let i=0;i<=4;i++){
+      const v = y0 + (y1-y0)*i/4, y = Math.round(Y(v))+0.5;
+      c.strokeStyle = 'rgba(255,255,255,0.055)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(pad.l, y); c.lineTo(pad.l+w, y); c.stroke();
+      c.fillStyle = 'rgba(140,164,193,0.85)';
+      c.fillText(tickFmt(v, ydec), pad.l-7, y);
+    }
+
+    /* x ticks */
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    for(let i=0;i<=4;i++){
+      const v = xmin + (xmax-xmin)*i/4, x = Math.round(X(v))+0.5;
+      c.strokeStyle = 'rgba(255,255,255,0.04)';
+      c.beginPath(); c.moveTo(x, pad.t); c.lineTo(x, pad.t+h); c.stroke();
+      c.fillStyle = 'rgba(140,164,193,0.85)';
+      c.fillText(xfmt(v), x, pad.t+h+8);
+    }
+    c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(120,145,175,0.9)';
+    c.fillText(xlab, pad.l + w, 12);
+
+    /* area + curve */
+    const base = Y(clamp(0, y0, y1));
+    const grad = c.createLinearGradient(0, pad.t, 0, pad.t+h);
+    grad.addColorStop(0,'rgba(63,224,255,0.22)');
+    grad.addColorStop(1,'rgba(63,224,255,0)');
+    c.beginPath();
+    c.moveTo(X(pts[0][0]), Y(pts[0][1]));
+    for(let i=1;i<pts.length;i++) c.lineTo(X(pts[i][0]), Y(pts[i][1]));
+    c.lineTo(X(pts[pts.length-1][0]), base);
+    c.lineTo(X(pts[0][0]), base);
+    c.closePath();
+    c.fillStyle = grad; c.fill();
+
+    c.beginPath();
+    c.moveTo(X(pts[0][0]), Y(pts[0][1]));
+    for(let i=1;i<pts.length;i++) c.lineTo(X(pts[i][0]), Y(pts[i][1]));
+    c.strokeStyle = '#5fe6ff'; c.lineWidth = 2;
+    c.shadowColor = 'rgba(63,224,255,0.55)'; c.shadowBlur = 9;
+    c.stroke();
+    c.shadowBlur = 0;
+
+    /* marker */
+    let mx = null, my = null, mtext = '';
+    if(st.chart === 'Cd' && p.dm >= xmin && p.dm <= xmax){
+      mx = p.dm; my = p.C*1e12;
+      mtext = 'd = ' + p.dm.toFixed(2) + ' mm ｜ C = ' + (p.C*1e12).toFixed(1) + ' pF';
+    } else if(st.chart === 'CS'){
+      mx = st.S; my = p.C*1e12;
+      mtext = 'S = ' + st.S.toFixed(0) + ' cm² ｜ C = ' + (p.C*1e12).toFixed(1) + ' pF';
+    } else if(st.chart === 'dC'){
+      mx = st.dx; my = (p.C - Cref())*1e12;
+      mtext = 'Δx = ' + (st.dx*1000).toFixed(0) + ' µm ｜ ΔC = ' + my.toFixed(2) + ' pF';
+    }
+
+    if(mx !== null && my >= y0 && my <= y1){
+      const X0 = X(mx), Y0 = Y(my);
+      c.setLineDash([3,4]); c.strokeStyle = 'rgba(200,230,255,0.22)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(X0, pad.t); c.lineTo(X0, pad.t+h); c.stroke();
+      c.beginPath(); c.moveTo(pad.l, Y0); c.lineTo(pad.l+w, Y0); c.stroke();
+      c.setLineDash([]);
+
+      c.beginPath(); c.arc(X0, Y0, 4.2, 0, TAU); c.fillStyle = '#eafcff'; c.fill();
+      c.beginPath(); c.arc(X0, Y0, 8.5, 0, TAU);
+      c.strokeStyle = 'rgba(120,235,255,0.55)'; c.lineWidth = 1; c.stroke();
+
+      c.font = '600 10.5px ' + FONT;
+      const tw = c.measureText(mtext).width;
+      let px = X0 + 12;
+      if(px + tw + 16 > W - pad.r) px = X0 - tw - 28;
+      let py = clamp(Y0 - 30, pad.t+2, pad.t+h-26);
+      c.fillStyle = 'rgba(8,16,28,0.92)';
+      rr(c, px, py, tw+16, 20, 6); c.fill();
+      c.strokeStyle = 'rgba(120,235,255,0.35)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#c9f4ff'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(mtext, px+8, py+10);
+    }
+  }
+
+  /* ---------------- loop ---------------- */
+  let last = 0, chartClock = 0;
+  function frame(ts){
+    const dt = Math.min(60, ts-last)/1000;
+    last = ts;
+    if(st.running) st.t += dt;
+
+    if(st.demo && st.running){
+      if(st.mode === 'sensor'){
+        st.dx = +(0.095*Math.sin(st.t*1.2)).toFixed(3);
+        el('dxRange').value = st.dx;
+      } else {
+        st.d = +(0.35 + 4.4*(0.5+0.5*Math.sin(st.t*0.45))).toFixed(2);
+        el('dRange').value = st.d;
+      }
+      updateUI();
+    }
+
+    drawScene();
+    if(ts - chartClock > 90){ chartClock = ts; drawChart(); }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------------- init ---------------- */
+  try{
+    const q = new URLSearchParams(location.search);
+    if(q.get('mode') === 'sensor') st.mode = 'sensor';
+    ['d','S','er','U','dx'].forEach(k=>{
+      if(q.has(k) && isFinite(+q.get(k))) st[k] = +q.get(k);
+    });
+    if(q.get('supply') === '0'){ st.Qlock = compute().Q; st.supply = false; }
+    if(q.get('demo') === '1') st.demo = true;
+  }catch(e){}
+
+  st.Qlock = compute().Q;
+  el('dRange').value = st.d; el('sRange').value = st.S;
+  el('erRange').value = st.er; el('uRange').value = st.U; el('dxRange').value = st.dx;
+  if(st.demo) el('demoBtn').classList.add('on');
+  if(st.mode === 'sensor') st.chart = 'dC';
+  document.querySelectorAll('#chartTabs button').forEach(x=>{
+    x.classList.toggle('on', x.dataset.chart === st.chart);
+  });
+  refreshModeUI();
+  refreshSupplyUI();
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
